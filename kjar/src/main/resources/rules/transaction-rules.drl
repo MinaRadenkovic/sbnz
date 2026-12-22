@@ -8,202 +8,840 @@ import java.util.Date;
 declare Transaction
     @role(event)
     @timestamp(date)
-    @expires(24h)
+    @expires(15d)
 end
 
-// PODSISTEM 1
-// Nivo 1
+// =========================================================================
+// PODSISTEM 1 - NIVO 1: Validacija ulaznih podataka (salience 100)
+// =========================================================================
 
-rule "Validate amount"
+rule "Validate missing amount"
+salience 100
+no-loop true
 when
-    $t : Transaction( amount < 0 )
+    $t : Transaction( amount == null, error == null )
+then
+    $t.setError("nevalidan_unos");
+    $t.addWarning("Iznos nije unesen");
+    $t.addExplanation("Osnovna validacija: iznos mora biti pozitivan broj.");
+    update($t);
+end
+
+rule "Validate negative amount"
+salience 100
+no-loop true
+when
+    $t : Transaction( amount != null, amount < 0, error == null )
 then
     $t.setError("nevalidan_unos");
     $t.addWarning("Iznos je negativan");
+    $t.addExplanation("Osnovna validacija: iznos mora biti pozitivan broj.");
     update($t);
 end
 
 rule "Validate date"
+salience 100
+no-loop true
 when
-    $t : Transaction( date == null )
+    $t : Transaction( date == null, error == null )
 then
     $t.setError("nedostaje_datum");
     $t.addWarning("Datum nije unesen");
+    $t.addExplanation("Osnovna validacija: datum transakcije mora biti unesen.");
     update($t);
 end
 
 rule "Validate date in future"
+salience 100
+no-loop true
 when
-    $t : Transaction( date != null, date.after( new Date() ) )
+    $t : Transaction( date != null, date.after( new Date() ), error == null )
 then
-    $t.setError("nevalidan_unos");
-    $t.addWarning("Datum ne može biti u budućnosti");
+    $t.setError("pogresan_datum");
+    $t.addWarning("Datum ne mo\u017ee biti u budu\u0107nosti");
+    $t.addExplanation("Osnovna validacija: datum ne sme biti u budu\u0107nosti.");
     update($t);
 end
 
+// =========================================================================
+// PODSISTEM 1 - NIVO 1: Osnovna klasifikacija (salience 50)
+// =========================================================================
+
 rule "Basic classification purchase"
+salience 50
+no-loop true
 when
-    $t : Transaction( type == "kupovina", error == null )
+    $t : Transaction( type == "kupovina", error == null, category == null )
 then
-    $t.setCategory("trosak");
+    $t.setCategory("rashod");
+    $t.addExplanation("Tip kupovina je klasifikovan kao rashod.");
+    update($t);
+end
+
+rule "Basic classification expense"
+salience 50
+no-loop true
+when
+    $t : Transaction( type == "trosak", error == null, category == null )
+then
+    $t.setCategory("rashod");
+    $t.addExplanation("Tip tro\u0161ak je klasifikovan kao rashod.");
     update($t);
 end
 
 rule "Basic classification sale"
+salience 50
+no-loop true
 when
-    $t : Transaction( type == "prodaja", error == null )
+    $t : Transaction( type == "prodaja", error == null, category == null )
 then
     $t.setCategory("prihod");
+    $t.addExplanation("Tip prodaja je klasifikovan kao prihod.");
     update($t);
 end
 
 rule "Basic classification salary"
+salience 50
+no-loop true
 when
-    $t : Transaction( type == "plata", error == null )
+    $t : Transaction( type == "plata", error == null, category == null )
 then
-    $t.setCategory("trosak");
+    $t.setCategory("rashod");
+    $t.addExplanation("Tip plata je klasifikovan kao rashod.");
     update($t);
 end
 
-// Nivo 2
+rule "Credit classification"
+salience 50
+no-loop true
+when
+    $t : Transaction( type == "kredit", error == null, category == null )
+then
+    $t.setCategory("kredit");
+    $t.addExplanation("Tip kredit je klasifikovan kao kredit.");
+    update($t);
+end
+
+rule "Loan repayment classification"
+salience 50
+no-loop true
+when
+    $t : Transaction( type == "otplata_kredita", error == null, category == null )
+then
+    $t.setCategory("kredit");
+    $t.addExplanation("Tip otplata kredita je klasifikovan kao kredit.");
+    update($t);
+end
+
+rule "Tax classification"
+salience 50
+no-loop true
+when
+    $t : Transaction( type == "porez", error == null, category == null )
+then
+    $t.setCategory("porez");
+    $t.addExplanation("Tip porez je klasifikovan kao poreska kategorija.");
+    update($t);
+end
+
+rule "Donation classification"
+salience 50
+no-loop true
+when
+    $t : Transaction( type == "donacija", error == null, category == null )
+then
+    $t.setCategory("donacija");
+    $t.addExplanation("Tip donacija je klasifikovan kao donacija.");
+    update($t);
+end
+
+rule "Loan classification"
+salience 50
+no-loop true
+when
+    $t : Transaction( type == "pozajmica", error == null, category == null )
+then
+    $t.setCategory("pozajmica");
+    $t.addExplanation("Tip pozajmica je klasifikovan kao pozajmica.");
+    update($t);
+end
+
+rule "Refund classification"
+salience 50
+no-loop true
+when
+    $t : Transaction( type == "povracaj", error == null, category == null )
+then
+    $t.setCategory("povracaj");
+    $t.addExplanation("Tip povracaj je klasifikovan kao povra\u0107aj.");
+    update($t);
+end
+
+// =========================================================================
+// PODSISTEM 1 - NIVO 2: Prosirena analiza (salience 30 - 25)
+// =========================================================================
 
 rule "Detect large transaction"
+salience 30
+no-loop true
 when
-    $t : Transaction( amount >= 100000, error == null )
+    $t : Transaction( amount != null, amount > 100000, error == null, largeTransaction == false )
 then
     $t.setLargeTransaction(true);
     $t.addWarning("Velika transakcija");
+    $t.addExplanation("Detektovana velika transakcija (iznos > 100000 RSD).");
     update($t);
 end
 
-// Nivo 3
-
-rule "Cash expense booking"
+rule "Cash payment account"
+salience 30
+no-loop true
 when
-    $t : Transaction( category == "trosak", paymentMethod == "gotovina", error == null )
+    $t : Transaction( paymentMethod == "gotovina", error == null, paymentAccount == null )
 then
-    $t.setJournalDebit("troskovi");
-    $t.setJournalCredit("kasa");
+    $t.setPaymentAccount("kasa");
+    $t.addExplanation("Na\u010din pla\u0107anja gotovina odre\u0111uje ra\u010dun kasa.");
     update($t);
 end
 
-rule "Bank transfer expense booking"
+rule "Card payment account"
+salience 30
+no-loop true
 when
-    $t : Transaction( category == "trosak", paymentMethod == "bankovni_transfer", error == null )
+    $t : Transaction( paymentMethod == "kartica", error == null, paymentAccount == null )
 then
-    $t.setJournalDebit("troskovi");
-    $t.setJournalCredit("tekuci_racun");
+    $t.setPaymentAccount("racun_za_kartice");
+    $t.addExplanation("Na\u010din pla\u0107anja kartica odre\u0111uje ra\u010dun za kartice.");
     update($t);
 end
 
-rule "Income booking"
+rule "Bank transfer payment account"
+salience 30
+no-loop true
 when
-    $t : Transaction( category == "prihod", error == null )
+    $t : Transaction( paymentMethod == "bankovni_transfer", error == null, paymentAccount == null )
 then
-    $t.setJournalDebit("kupci");
-    $t.setJournalCredit("prihod");
+    $t.setPaymentAccount("tekuci_racun");
+    $t.addExplanation("Na\u010din pla\u0107anja bankovni transfer odre\u0111uje teku\u0107i ra\u010dun.");
+    update($t);
+end
+
+rule "Check payment account"
+salience 30
+no-loop true
+when
+    $t : Transaction( paymentMethod == "cek", error == null, paymentAccount == null )
+then
+    $t.setPaymentAccount("racun_za_cekove");
+    $t.addExplanation("Na\u010din pla\u0107anja \u010dek odre\u0111uje ra\u010dun za \u010dekove.");
+    update($t);
+end
+
+rule "Electronic payment account"
+salience 30
+no-loop true
+when
+    $t : Transaction( paymentMethod == "elektronsko_placanje", error == null, paymentAccount == null )
+then
+    $t.setPaymentAccount("elektronski_racun");
+    $t.addExplanation("Na\u010din pla\u0107anja elektronsko pla\u0107anje odre\u0111uje elektronski ra\u010dun.");
     update($t);
 end
 
 rule "Tax review for expense without PDV"
+salience 25
+no-loop true
 when
-    $t : Transaction( pdv == false, category == "trosak", error == null )
+    $t : Transaction( pdv == false, category == "rashod", error == null, taxReview == false )
 then
     $t.setTaxReview(true);
-    $t.setPotentialTaxProblem(true);
-    $t.addWarning("poreska_provera_true");
+    $t.setNeededTaxReview(true);
+    if ($t.isLargeTransaction()) {
+        $t.setPotentialTaxProblem(true);
+        $t.addWarning("poreska_provera_true");
+    }
     $t.addWarning("nedostaje_PDV");
+    $t.addWarning("proveriti_poreski_tretman");
+    $t.addExplanation("Rashod bez obra\u010dunatog PDV-a zahteva proveru poreskog tretmana.");
     update($t);
 end
 
-rule "Transaction is valid"
+rule "Additional review for large transaction"
+salience 25
 no-loop true
 when
-    $t : Transaction( error == null, journalDebit != null, journalCredit != null )
+    $t : Transaction( largeTransaction == true, error == null, neededAdditionalReview == false )
+then
+    $t.setNeededAdditionalReview(true);
+    $t.addWarning("neuobicajeno_visok_iznos");
+    $t.addExplanation("Iznos prelazi prag od 100000 i zahteva dodatnu proveru.");
+    update($t);
+end
+
+// =========================================================================
+// PODSISTEM 1 - NIVO 3: Knjizenje (po sablonu tip x nacin placanja)
+// Specificna pravila imaju salience 20, opsta po kategoriji salience 15
+// =========================================================================
+
+// --- Kupovina (rashod) ---
+rule "Cash purchase booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "kupovina", category == "rashod", paymentMethod == "gotovina", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("troskovi");
+    $t.setJournalCredit("kasa");
+    $t.addExplanation("Kupovina pla\u0107ena gotovinom knji\u017ei se: duguje troskovi, potra\u017euje kasa.");
+    update($t);
+end
+
+rule "Bank purchase booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "kupovina", category == "rashod", paymentMethod == "bankovni_transfer", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("troskovi");
+    $t.setJournalCredit("tekuci_racun");
+    $t.addExplanation("Kupovina bankovnim transferom knji\u017ei se: duguje troskovi, potra\u017euje tekuci_racun.");
+    update($t);
+end
+
+rule "Card purchase booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "kupovina", category == "rashod", paymentMethod == "kartica", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("troskovi");
+    $t.setJournalCredit("racun_za_kartice");
+    $t.addExplanation("Kupovina karticom knji\u017ei se: duguje troskovi, potra\u017euje racun_za_kartice.");
+    update($t);
+end
+
+rule "Purchase check booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "kupovina", category == "rashod", paymentMethod == "cek", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("troskovi");
+    $t.setJournalCredit("racun_za_cekove");
+    $t.addExplanation("Kupovina \u010dekom knji\u017ei se: duguje troskovi, potra\u017euje racun_za_cekove.");
+    update($t);
+end
+
+rule "Purchase electronic booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "kupovina", category == "rashod", paymentMethod == "elektronsko_placanje", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("troskovi");
+    $t.setJournalCredit("elektronski_racun");
+    $t.addExplanation("Kupovina elektronskim pla\u0107anjem knji\u017ei se: duguje troskovi, potra\u017euje elektronski_racun.");
+    update($t);
+end
+
+// --- Prodaja (prihod) ---
+rule "Sale cash booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "prodaja", category == "prihod", paymentMethod == "gotovina", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("kasa");
+    $t.setJournalCredit("prihodi");
+    $t.addExplanation("Prodaja pla\u0107ena gotovinom knji\u017ei se: duguje kasa, potra\u017euje prihodi.");
+    update($t);
+end
+
+rule "Sale bank transfer booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "prodaja", category == "prihod", paymentMethod == "bankovni_transfer", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("tekuci_racun");
+    $t.setJournalCredit("prihodi");
+    $t.addExplanation("Prodaja bankovnim transferom knji\u017ei se: duguje tekuci_racun, potra\u017euje prihodi.");
+    update($t);
+end
+
+rule "Sale card booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "prodaja", category == "prihod", paymentMethod == "kartica", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("racun_za_kartice");
+    $t.setJournalCredit("prihodi");
+    $t.addExplanation("Prodaja karticom knji\u017ei se: duguje racun_za_kartice, potra\u017euje prihodi.");
+    update($t);
+end
+
+rule "Sale check booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "prodaja", category == "prihod", paymentMethod == "cek", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("racun_za_cekove");
+    $t.setJournalCredit("prihodi");
+    $t.addExplanation("Prodaja \u010dekom knji\u017ei se: duguje racun_za_cekove, potra\u017euje prihodi.");
+    update($t);
+end
+
+rule "Sale electronic booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "prodaja", category == "prihod", paymentMethod == "elektronsko_placanje", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("elektronski_racun");
+    $t.setJournalCredit("prihodi");
+    $t.addExplanation("Prodaja elektronskim pla\u0107anjem knji\u017ei se: duguje elektronski_racun, potra\u017euje prihodi.");
+    update($t);
+end
+
+// --- Plata, kredit, otplata kredita, porez, pozajmica, donacija, povracaj ---
+rule "Salary bank transfer booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "plata", category == "rashod", paymentMethod == "bankovni_transfer", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("troskovi_plata");
+    $t.setJournalCredit("tekuci_racun");
+    $t.addExplanation("Plata bankovnim transferom knji\u017ei se: duguje troskovi_plata, potra\u017euje tekuci_racun.");
+    update($t);
+end
+
+rule "Credit booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "kredit", category == "kredit", paymentMethod == "bankovni_transfer", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("tekuci_racun");
+    $t.setJournalCredit("obaveze_po_kreditima");
+    $t.addExplanation("Kredit bankovnim transferom knji\u017ei se: duguje tekuci_racun, potra\u017euje obaveze_po_kreditima.");
+    update($t);
+end
+
+rule "Loan repayment booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "otplata_kredita", category == "kredit", paymentMethod == "bankovni_transfer", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("obaveze_po_kreditima");
+    $t.setJournalCredit("tekuci_racun");
+    $t.addExplanation("Otplata kredita bankovnim transferom knji\u017ei se: duguje obaveze_po_kreditima, potra\u017euje tekuci_racun.");
+    update($t);
+end
+
+rule "Tax booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "porez", category == "porez", paymentMethod == "bankovni_transfer", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("poreske_obaveze");
+    $t.setJournalCredit("tekuci_racun");
+    $t.addExplanation("Porez bankovnim transferom knji\u017ei se: duguje poreske_obaveze, potra\u017euje tekuci_racun.");
+    update($t);
+end
+
+rule "Loan booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "pozajmica", category == "pozajmica", paymentMethod == "bankovni_transfer", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("potrazivanja_po_pozajmicama");
+    $t.setJournalCredit("tekuci_racun");
+    $t.addExplanation("Pozajmica bankovnim transferom knji\u017ei se: duguje potrazivanja_po_pozajmicama, potra\u017euje tekuci_racun.");
+    update($t);
+end
+
+rule "Donation booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "donacija", category == "donacija", paymentMethod == "bankovni_transfer", error == null, journalDebit == null )
+then
+    $t.setJournalDebit("rashodi_po_osnovu_donacija");
+    $t.setJournalCredit("tekuci_racun");
+    $t.addExplanation("Donacija bankovnim transferom knji\u017ei se: duguje rashodi_po_osnovu_donacija, potra\u017euje tekuci_racun.");
+    update($t);
+end
+
+rule "Refund booking"
+salience 20
+no-loop true
+when
+    $t : Transaction( type == "povracaj", category == "povracaj", paymentAccount != null, error == null, journalDebit == null )
+then
+    $t.setJournalDebit("storno_prihoda");
+    $t.setJournalCredit($t.getPaymentAccount());
+    $t.addExplanation("Povra\u0107aj knji\u017ei se: duguje storno_prihoda, potra\u017euje " + $t.getPaymentAccount() + ".");
+    update($t);
+end
+
+// --- Opsta rezervna pravila po kategoriji (salience 15) ---
+rule "Category booking - rashod"
+salience 15
+no-loop true
+when
+    $t : Transaction( category == "rashod", paymentAccount != null, error == null, journalDebit == null )
+then
+    $t.setJournalDebit("troskovi");
+    $t.setJournalCredit($t.getPaymentAccount());
+    $t.addExplanation("Op\u0161te knji\u017eenje za kategoriju rashod: duguje troskovi, potra\u017euje " + $t.getPaymentAccount() + ".");
+    update($t);
+end
+
+rule "Category booking - prihod"
+salience 15
+no-loop true
+when
+    $t : Transaction( category == "prihod", paymentAccount != null, error == null, journalDebit == null )
+then
+    $t.setJournalDebit($t.getPaymentAccount());
+    $t.setJournalCredit("prihodi");
+    $t.addExplanation("Op\u0161te knji\u017eenje za kategoriju prihod: duguje " + $t.getPaymentAccount() + ", potra\u017euje prihodi.");
+    update($t);
+end
+
+rule "Category booking - kredit"
+salience 15
+no-loop true
+when
+    $t : Transaction( category == "kredit", paymentAccount != null, error == null, journalDebit == null )
+then
+    $t.setJournalDebit($t.getPaymentAccount());
+    $t.setJournalCredit("obaveze_po_kreditima");
+    $t.addExplanation("Op\u0161te knji\u017eenje za kategoriju kredit: duguje " + $t.getPaymentAccount() + ", potra\u017euje obaveze_po_kreditima.");
+    update($t);
+end
+
+rule "Category booking - porez"
+salience 15
+no-loop true
+when
+    $t : Transaction( category == "porez", paymentAccount != null, error == null, journalDebit == null )
+then
+    $t.setJournalDebit("poreske_obaveze");
+    $t.setJournalCredit($t.getPaymentAccount());
+    $t.addExplanation("Op\u0161te knji\u017eenje za kategoriju porez: duguje poreske_obaveze, potra\u017euje " + $t.getPaymentAccount() + ".");
+    update($t);
+end
+
+rule "Category booking - donacija"
+salience 15
+no-loop true
+when
+    $t : Transaction( category == "donacija", paymentAccount != null, error == null, journalDebit == null )
+then
+    $t.setJournalDebit("rashodi_po_osnovu_donacija");
+    $t.setJournalCredit($t.getPaymentAccount());
+    $t.addExplanation("Op\u0161te knji\u017eenje za kategoriju donacija: duguje rashodi_po_osnovu_donacija, potra\u017euje " + $t.getPaymentAccount() + ".");
+    update($t);
+end
+
+rule "Category booking - pozajmica"
+salience 15
+no-loop true
+when
+    $t : Transaction( category == "pozajmica", paymentAccount != null, error == null, journalDebit == null )
+then
+    $t.setJournalDebit("potrazivanja_po_pozajmicama");
+    $t.setJournalCredit($t.getPaymentAccount());
+    $t.addExplanation("Op\u0161te knji\u017eenje za kategoriju pozajmica: duguje potrazivanja_po_pozajmicama, potra\u017euje " + $t.getPaymentAccount() + ".");
+    update($t);
+end
+
+rule "Category booking - povracaj"
+salience 15
+no-loop true
+when
+    $t : Transaction( category == "povracaj", paymentAccount != null, error == null, journalDebit == null )
+then
+    $t.setJournalDebit("storno_prihoda");
+    $t.setJournalCredit($t.getPaymentAccount());
+    $t.addExplanation("Op\u0161te knji\u017eenje za kategoriju povracaj: duguje storno_prihoda, potra\u017euje " + $t.getPaymentAccount() + ".");
+    update($t);
+end
+
+// --- Konacna ocena ispravnosti transakcije (salience 10) ---
+rule "Transaction is valid"
+salience 10
+no-loop true
+when
+    $t : Transaction( error == null, journalDebit != null, journalCredit != null, valid == false )
 then
     $t.setValid(true);
+    $t.addExplanation("Transakcija je ispravna jer nema gre\u0161ku i ima Duguje i Potra\u017euje konta.");
     update($t);
 end
 
 rule "Transaction is invalid"
+salience 10
 no-loop true
 when
-    $t : Transaction( error != null )
+    $t : Transaction( error != null, valid == true )
 then
     $t.setValid(false);
     update($t);
 end
 
-// PODSISTEM 2
-// Nivo 1
+// =========================================================================
+// PODSISTEM 2 - NIVO 1: Agregacija i grupisanje po svakoj kategoriji
+// =========================================================================
 
-rule "Sum income"
+rule "Aggregate category - prihod"
+salience -10
 no-loop true
 when
     $summary : FinancialSummary()
-    $income : Number() from accumulate( $t : Transaction( category == "prihod", amount > 0 ), sum( $t.getAmount().doubleValue() ) )
+    $income : Number() from accumulate(
+        $t : Transaction( category == "prihod", error == null, amount != null, amount > 0 ),
+        sum( $t.getAmount().doubleValue() )
+    )
+    eval( $summary.getTotalIncome().compareTo(BigDecimal.valueOf($income.doubleValue())) != 0 )
 then
-    $summary.setTotalIncome(BigDecimal.valueOf($income.doubleValue()));
+    BigDecimal total = BigDecimal.valueOf($income.doubleValue()).stripTrailingZeros();
+    if (total.scale() < 0) total = total.setScale(0);
+    $summary.setTotalIncome(total);
+    if (total.compareTo(BigDecimal.ZERO) > 0) {
+        $summary.setCategoryBalance("prihod", total);
+    }
     update($summary);
 end
 
-rule "Sum expense"
+rule "Aggregate category - rashod"
+salience -10
 no-loop true
 when
     $summary : FinancialSummary()
-    $expense : Number() from accumulate( $t : Transaction( category == "trosak", amount > 0 ), sum( $t.getAmount().doubleValue() ) )
+    $expense : Number() from accumulate(
+        $t : Transaction( category == "rashod", error == null, amount != null, amount > 0 ),
+        sum( $t.getAmount().doubleValue() )
+    )
+    eval( $summary.getTotalExpense().compareTo(BigDecimal.valueOf($expense.doubleValue())) != 0 )
 then
-    $summary.setTotalExpense(BigDecimal.valueOf($expense.doubleValue()));
+    BigDecimal total = BigDecimal.valueOf($expense.doubleValue()).stripTrailingZeros();
+    if (total.scale() < 0) total = total.setScale(0);
+    $summary.setTotalExpense(total);
+    if (total.compareTo(BigDecimal.ZERO) > 0) {
+        $summary.setCategoryBalance("rashod", total);
+    }
     update($summary);
 end
 
-// Nivo 2
+rule "Aggregate category - kredit"
+salience -10
+no-loop true
+when
+    $summary : FinancialSummary()
+    $total : Number() from accumulate(
+        $t : Transaction( category == "kredit", error == null, amount != null, amount > 0 ),
+        sum( $t.getAmount().doubleValue() )
+    )
+    eval( $total.doubleValue() > 0 && (
+        $summary.getCategoryBalances().get("kredit") == null ||
+        $summary.getCategoryBalances().get("kredit").compareTo(BigDecimal.valueOf($total.doubleValue())) != 0
+    ) )
+then
+    BigDecimal value = BigDecimal.valueOf($total.doubleValue()).stripTrailingZeros();
+    if (value.scale() < 0) value = value.setScale(0);
+    $summary.setCategoryBalance("kredit", value);
+    update($summary);
+end
+
+rule "Aggregate category - porez"
+salience -10
+no-loop true
+when
+    $summary : FinancialSummary()
+    $total : Number() from accumulate(
+        $t : Transaction( category == "porez", error == null, amount != null, amount > 0 ),
+        sum( $t.getAmount().doubleValue() )
+    )
+    eval( $total.doubleValue() > 0 && (
+        $summary.getCategoryBalances().get("porez") == null ||
+        $summary.getCategoryBalances().get("porez").compareTo(BigDecimal.valueOf($total.doubleValue())) != 0
+    ) )
+then
+    BigDecimal value = BigDecimal.valueOf($total.doubleValue()).stripTrailingZeros();
+    if (value.scale() < 0) value = value.setScale(0);
+    $summary.setCategoryBalance("porez", value);
+    update($summary);
+end
+
+rule "Aggregate category - donacija"
+salience -10
+no-loop true
+when
+    $summary : FinancialSummary()
+    $total : Number() from accumulate(
+        $t : Transaction( category == "donacija", error == null, amount != null, amount > 0 ),
+        sum( $t.getAmount().doubleValue() )
+    )
+    eval( $total.doubleValue() > 0 && (
+        $summary.getCategoryBalances().get("donacija") == null ||
+        $summary.getCategoryBalances().get("donacija").compareTo(BigDecimal.valueOf($total.doubleValue())) != 0
+    ) )
+then
+    BigDecimal value = BigDecimal.valueOf($total.doubleValue()).stripTrailingZeros();
+    if (value.scale() < 0) value = value.setScale(0);
+    $summary.setCategoryBalance("donacija", value);
+    update($summary);
+end
+
+rule "Aggregate category - pozajmica"
+salience -10
+no-loop true
+when
+    $summary : FinancialSummary()
+    $total : Number() from accumulate(
+        $t : Transaction( category == "pozajmica", error == null, amount != null, amount > 0 ),
+        sum( $t.getAmount().doubleValue() )
+    )
+    eval( $total.doubleValue() > 0 && (
+        $summary.getCategoryBalances().get("pozajmica") == null ||
+        $summary.getCategoryBalances().get("pozajmica").compareTo(BigDecimal.valueOf($total.doubleValue())) != 0
+    ) )
+then
+    BigDecimal value = BigDecimal.valueOf($total.doubleValue()).stripTrailingZeros();
+    if (value.scale() < 0) value = value.setScale(0);
+    $summary.setCategoryBalance("pozajmica", value);
+    update($summary);
+end
+
+rule "Aggregate category - povracaj"
+salience -10
+no-loop true
+when
+    $summary : FinancialSummary()
+    $total : Number() from accumulate(
+        $t : Transaction( category == "povracaj", error == null, amount != null, amount > 0 ),
+        sum( $t.getAmount().doubleValue() )
+    )
+    eval( $total.doubleValue() > 0 && (
+        $summary.getCategoryBalances().get("povracaj") == null ||
+        $summary.getCategoryBalances().get("povracaj").compareTo(BigDecimal.valueOf($total.doubleValue())) != 0
+    ) )
+then
+    BigDecimal value = BigDecimal.valueOf($total.doubleValue()).stripTrailingZeros();
+    if (value.scale() < 0) value = value.setScale(0);
+    $summary.setCategoryBalance("povracaj", value);
+    update($summary);
+end
+
+// =========================================================================
+// PODSISTEM 2 - NIVO 2: Analiza finansijskog stanja (salience -15)
+// =========================================================================
+
+rule "Calculate financial result"
+salience -15
+no-loop true
+when
+    $summary : FinancialSummary( result.compareTo(totalIncome.subtract(totalExpense)) != 0 )
+then
+    $summary.setResult($summary.getTotalIncome().subtract($summary.getTotalExpense()));
+    update($summary);
+end
 
 rule "Financial state profit"
+salience -15
 no-loop true
 when
-    $summary : FinancialSummary( totalIncome > totalExpense )
+    $summary : FinancialSummary( totalIncome > totalExpense, financialState != "dobit" )
 then
     $summary.setFinancialState("dobit");
     update($summary);
 end
 
 rule "Financial state loss"
+salience -15
 no-loop true
 when
-    $summary : FinancialSummary( totalExpense > totalIncome )
+    $summary : FinancialSummary( totalExpense > totalIncome, financialState != "gubitak" )
 then
     $summary.setFinancialState("gubitak");
     update($summary);
 end
 
 rule "Financial state neutral"
+salience -15
 no-loop true
 when
-    $summary : FinancialSummary( totalIncome == totalExpense )
+    $summary : FinancialSummary( totalIncome == totalExpense, financialState != "neutralno" )
 then
     $summary.setFinancialState("neutralno");
     update($summary);
 end
 
-// Nivo 3
+// =========================================================================
+// PODSISTEM 2 - NIVO 3: CEP analiza nad TransactionStream (salience -20)
+// Napomena: TransactionProcessor ubacuje klasifikovane i validne dogadjaje
+// u TransactionStream pre druge faze fireAllRules().
+// =========================================================================
 
 rule "CEP suspicious activity"
+salience -20
 no-loop true
 when
-    $summary : FinancialSummary()
-    $count : Number() from accumulate( $t : Transaction( largeTransaction == true, date != null, date.after( new Date( System.currentTimeMillis() - 24 * 60 * 60 * 1000L ) ) ) from entry-point TransactionStream, count( $t ) )
+    $summary : FinancialSummary( warnings not contains "sumnjiva_aktivnost" )
+    $count : Number() from accumulate(
+        $t : Transaction(
+            largeTransaction == true,
+            date != null,
+            date.after( new Date( System.currentTimeMillis() - 24L * 60 * 60 * 1000 ) )
+        ) from entry-point TransactionStream,
+        count( $t )
+    )
     eval( $count.intValue() >= 3 )
 then
     $summary.addWarning("sumnjiva_aktivnost");
     update($summary);
 end
 
-rule "CEP repeated transactions"
+rule "CEP multiple large transactions"
+salience -20
 no-loop true
 when
-    $summary : FinancialSummary()
-    $count : Number() from accumulate( $t : Transaction( type == "kupovina", date != null, date.after( new Date( System.currentTimeMillis() - 60 * 60 * 1000L ) ) ) from entry-point TransactionStream, count( $t ) )
+    $summary : FinancialSummary( warnings not contains "vise_velikih_transakcija_u_kratkom_periodu" )
+    $count : Number() from accumulate(
+        $t : Transaction(
+            largeTransaction == true,
+            date != null,
+            date.after( new Date( System.currentTimeMillis() - 24L * 60 * 60 * 1000 ) )
+        ) from entry-point TransactionStream,
+        count( $t )
+    )
+    eval( $count.intValue() >= 3 )
+then
+    $summary.addWarning("vise_velikih_transakcija_u_kratkom_periodu");
+    update($summary);
+end
+
+rule "CEP repeated transactions"
+salience -20
+no-loop true
+when
+    $summary : FinancialSummary( warnings not contains "ucestalo_ponavljanje_transakcija" )
+    $count : Number() from accumulate(
+        $t : Transaction(
+            type == "kupovina",
+            date != null,
+            date.after( new Date( System.currentTimeMillis() - 24L * 60 * 60 * 1000 ) )
+        ) from entry-point TransactionStream,
+        count( $t )
+    )
     eval( $count.intValue() > 5 )
 then
     $summary.addWarning("ucestalo_ponavljanje_transakcija");
@@ -211,24 +849,73 @@ then
 end
 
 rule "CEP risky cash pattern"
+salience -20
 no-loop true
 when
-    $summary : FinancialSummary()
-    $count : Number() from accumulate( $t : Transaction( paymentMethod == "gotovina", largeTransaction == true, date != null, date.after( new Date( System.currentTimeMillis() - 24 * 60 * 60 * 1000L ) ) ) from entry-point TransactionStream, count( $t ) )
+    $summary : FinancialSummary( warnings not contains "rizicno_ponasanje" )
+    $count : Number() from accumulate(
+        $t : Transaction(
+            paymentMethod == "gotovina",
+            largeTransaction == true,
+            date != null,
+            date.after( new Date( System.currentTimeMillis() - 24L * 60 * 60 * 1000 ) )
+        ) from entry-point TransactionStream,
+        count( $t )
+    )
     eval( $count.intValue() > 3 )
 then
     $summary.addWarning("rizicno_ponasanje");
     update($summary);
 end
 
-rule "CEP sudden expense increase"
+rule "CEP high number of cash transactions"
+salience -20
 no-loop true
 when
-    $summary : FinancialSummary()
-    $recentExpense : Number() from accumulate( $t : Transaction( category == "trosak", amount > 0, date != null, date.after( new Date( System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000 ) ) ) from entry-point TransactionStream, sum( $t.getAmount().doubleValue() ) )
-    $pastExpense : Number() from accumulate( $p : Transaction( category == "trosak", amount > 0, date != null, date.after( new Date( System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000 ) ), date.before( new Date( System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000 ) ) ) from entry-point TransactionStream, sum( $p.getAmount().doubleValue() ) )
+    $summary : FinancialSummary( warnings not contains "povecan_broj_velikih_gotovinskih_transakcija" )
+    $count : Number() from accumulate(
+        $t : Transaction(
+            paymentMethod == "gotovina",
+            largeTransaction == true,
+            date != null,
+            date.after( new Date( System.currentTimeMillis() - 24L * 60 * 60 * 1000 ) )
+        ) from entry-point TransactionStream,
+        count( $t )
+    )
+    eval( $count.intValue() > 3 )
+then
+    $summary.addWarning("povecan_broj_velikih_gotovinskih_transakcija");
+    update($summary);
+end
+
+rule "CEP sudden expense increase"
+salience -20
+no-loop true
+when
+    $summary : FinancialSummary( warnings not contains "nagli_rast_rashoda" )
+    $recentExpense : Number() from accumulate(
+        $t : Transaction(
+            category == "rashod",
+            amount != null,
+            amount > 0,
+            date != null,
+            date.after( new Date( System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000 ) )
+        ) from entry-point TransactionStream,
+        sum( $t.getAmount().doubleValue() )
+    )
+    $pastExpense : Number() from accumulate(
+        $p : Transaction(
+            category == "rashod",
+            amount != null,
+            amount > 0,
+            date != null,
+            date.after( new Date( System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000 ) ),
+            date.before( new Date( System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000 ) )
+        ) from entry-point TransactionStream,
+        sum( $p.getAmount().doubleValue() )
+    )
     eval( $pastExpense != null && $pastExpense.doubleValue() > 0 && $recentExpense != null && $recentExpense.doubleValue() > $pastExpense.doubleValue() * 1.3 )
 then
-    $summary.addWarning("nagli_rast_troskova");
+    $summary.addWarning("nagli_rast_rashoda");
     update($summary);
 end

@@ -2,7 +2,9 @@ package com.ftn.sbnz.model;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class FinancialSummary {
 
@@ -10,6 +12,8 @@ public class FinancialSummary {
     private BigDecimal totalExpense = BigDecimal.ZERO;
     private String financialState;
     private List<String> warnings = new ArrayList<>();
+    private Map<String, BigDecimal> categoryBalances = new HashMap<>();
+    private BigDecimal result = BigDecimal.ZERO;
 
     public BigDecimal getTotalIncome() {
         return totalIncome;
@@ -49,6 +53,26 @@ public class FinancialSummary {
         }
     }
 
+    public Map<String, BigDecimal> getCategoryBalances() {
+        return categoryBalances;
+    }
+
+    public void setCategoryBalance(String category, BigDecimal amount) {
+        if (category != null && amount != null) {
+            categoryBalances.put(category, amount);
+        }
+    }
+
+    public BigDecimal getResult() {
+        return result;
+    }
+
+    public void setResult(BigDecimal result) {
+        if (result != null) {
+            this.result = result;
+        }
+    }
+
     @Override
     public String toString() {
         return "FinancialSummary{" +
@@ -56,6 +80,8 @@ public class FinancialSummary {
                 ", totalExpense=" + totalExpense +
                 ", financialState='" + financialState + '\'' +
                 ", warnings=" + warnings +
+                ", categoryBalances=" + categoryBalances +
+                ", result=" + result +
                 '}';
     }
 }

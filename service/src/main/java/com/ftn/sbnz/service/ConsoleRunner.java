@@ -3,6 +3,7 @@ package com.ftn.sbnz.service;
 import com.ftn.sbnz.model.FinancialSummary;
 import com.ftn.sbnz.model.Transaction;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -15,6 +16,7 @@ import java.util.Scanner;
 import java.util.UUID;
 
 @Component
+@Profile("console")
 public class ConsoleRunner implements CommandLineRunner {
 
     private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm");

@@ -8,7 +8,6 @@ import org.kie.api.builder.Results;
 import org.kie.internal.io.ResourceFactory;
 import org.kie.api.runtime.KieContainer;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
@@ -16,9 +15,7 @@ import org.springframework.context.annotation.Bean;
 public class ServiceApplication {
 
 	public static void main(String[] args) {
-		SpringApplication application = new SpringApplication(ServiceApplication.class);
-		application.setWebApplicationType(WebApplicationType.NONE);
-		application.run(args);
+		SpringApplication.run(ServiceApplication.class, args);
 	}
 
 	@Bean

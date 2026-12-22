@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="content-language" content="sr" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finansijski expert sistem</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">SBnZ · Inteligentno knjigovodstvo</p>
+        <h1>Finansijska kontrola transakcija</h1>
+      </div>
+      <div class="status-pill"><span></span> Sistem aktivan</div>
+    </header>
+
+    <section class="grid">
+      <form id="transactionForm" class="card form-card">
+        <div class="card-heading">
+          <div><p class="eyebrow">Nova evidencija</p><h2>Unos transakcije</h2></div>
+          <span class="step">01</span>
+        </div>
+
+        <div class="field-grid">
+          <label>Tip transakcije
+            <select id="type" required>
+              <option value="kupovina">Kupovina</option>
+              <option value="prodaja">Prodaja</option>
+              <option value="plata">Plata</option>
+              <option value="pozajmica">Pozajmica</option>
+              <option value="kredit">Kredit</option>
+              <option value="otplata_kredita">Otplata kredita</option>
+              <option value="povracaj">Povraćaj</option>
+              <option value="porez">Porez</option>
+              <option value="donacija">Donacija</option>
+            </select>
+          </label>
+          <label>Iznos
+            <input id="amount" type="number" step="0.01" value="200000" required />
+          </label>
+          <label>Datum i vreme
+            <input id="date" type="datetime-local" required />
+          </label>
+          <label>Način plaćanja
+            <select id="paymentMethod">
+              <option value="gotovina">Gotovina</option>
+              <option value="bankovni_transfer">Bankovni transfer</option>
+              <option value="kartica">Kartica</option>
+              <option value="cek">Ček</option>
+              <option value="elektronsko_placanje">Elektronsko plaćanje</option>
+            </select>
+          </label>
+          <label>Obračunat PDV
+            <select id="pdv"><option value="false">Ne</option><option value="true">Da</option></select>
+          </label>
+          <label>Kategorija (opciono)
+            <input id="category" placeholder="ostavi prazno za automatsku" />
+          </label>
+        </div>
+        <label>Opis
+          <textarea id="description" rows="2" placeholder="Svrha transakcije..."></textarea>
+        </label>
+        <button class="primary-button" type="submit">Obradi transakciju <span>→</span></button>
+      </form>
+
+      <aside class="card summary-card">
+        <div class="card-heading">
+          <div><p class="eyebrow">Uvid</p><h2>Finansijski pregled</h2></div>
+          <span class="step">02</span>
+        </div>
+        <div class="summary-state" id="financialState">Čeka obradu</div>
+        <div class="metrics">
+          <div><span>Ukupni prihodi</span><strong id="totalIncome">0,00 RSD</strong></div>
+          <div><span>Ukupni rashodi</span><strong id="totalExpense">0,00 RSD</strong></div>
+          <div><span>Rezultat (prihodi - rashodi)</span><strong id="financialResult">0,00 RSD</strong></div>
+        </div>
+        <div class="category-balances">
+          <p class="eyebrow">Bilansi po kategorijama</p>
+          <div id="categoryBalances" class="category-chips">
+            <span class="chip muted">Učitavanje...</span>
+          </div>
+        </div>
+        <div class="warnings" id="summaryWarnings">
+          <p>Učitavanje zaključaka...</p>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card results-card">
+      <div class="card-heading">
+        <div><p class="eyebrow">Istorija</p><h2>Obrađene transakcije</h2></div>
+        <div class="actions">
+          <button id="resetButton" class="secondary-button" type="button">Vrati početnu bazu</button>
+          <button id="clearButton" class="secondary-button" type="button">Obriši sve</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tip / Opis</th><th>Iznos</th><th>Kategorija</th><th>Duguje</th><th>Potražuje</th><th>Status</th><th>Upozorenja i objašnjenje</th></tr></thead>
+          <tbody id="transactionRows"><tr><td colspan="7" class="empty">Učitavanje transakcija...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

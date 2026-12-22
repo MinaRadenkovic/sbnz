@@ -18,11 +18,15 @@ public class Transaction {
     private boolean largeTransaction;
     private boolean potentialTaxProblem;
     private boolean taxReview;
+    private boolean neededTaxReview;
+    private boolean neededAdditionalReview;
     private String journalDebit;
     private String journalCredit;
+    private String paymentAccount;
     private boolean valid;
     private String error;
     private List<String> warnings = new ArrayList<>();
+    private List<String> explanations = new ArrayList<>();
 
     public Transaction() {
     }
@@ -115,6 +119,22 @@ public class Transaction {
         this.taxReview = taxReview;
     }
 
+    public boolean isNeededTaxReview() {
+        return neededTaxReview;
+    }
+
+    public void setNeededTaxReview(boolean neededTaxReview) {
+        this.neededTaxReview = neededTaxReview;
+    }
+
+    public boolean isNeededAdditionalReview() {
+        return neededAdditionalReview;
+    }
+
+    public void setNeededAdditionalReview(boolean neededAdditionalReview) {
+        this.neededAdditionalReview = neededAdditionalReview;
+    }
+
     public String getJournalDebit() {
         return journalDebit;
     }
@@ -129,6 +149,14 @@ public class Transaction {
 
     public void setJournalCredit(String journalCredit) {
         this.journalCredit = journalCredit;
+    }
+
+    public String getPaymentAccount() {
+        return paymentAccount;
+    }
+
+    public void setPaymentAccount(String paymentAccount) {
+        this.paymentAccount = paymentAccount;
     }
 
     public boolean isValid() {
@@ -157,6 +185,16 @@ public class Transaction {
         }
     }
 
+    public List<String> getExplanations() {
+        return explanations;
+    }
+
+    public void addExplanation(String explanation) {
+        if (explanation != null && !explanation.isBlank() && !explanations.contains(explanation)) {
+            explanations.add(explanation);
+        }
+    }
+
     @Override
     public String toString() {
         return "Transaction{" +
@@ -169,11 +207,13 @@ public class Transaction {
                 ", pdv=" + pdv +
                 ", category='" + category + '\'' +
                 ", largeTransaction=" + largeTransaction +
+                ", taxReview=" + taxReview +
                 ", journalDebit='" + journalDebit + '\'' +
                 ", journalCredit='" + journalCredit + '\'' +
                 ", valid=" + valid +
                 ", error='" + error + '\'' +
                 ", warnings=" + warnings +
+                ", explanations=" + explanations +
                 '}';
     }
 }
